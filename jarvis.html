@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projeto JARVIS</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@300;400;700;900&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --c1: #00aaff;
+            --c2: #0055aa;
+            --c3: #003377;
+            --dim: rgba(0,150,255,0.12);
+            --bg: #000408;
+            --glow: 0 0 8px #00aaff, 0 0 20px rgba(0,150,255,0.4);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--c1);
+            font-family: 'Share Tech Mono', monospace;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Fundo */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: radial-gradient(ellipse at 50% 50%, rgba(0,80,180,0.08) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        /* Arcos SVG */
+        #hud-svg {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── Wrapper central ── */
+        .hud {
+            position: relative;
+            z-index: 1;
+            width: 520px;
+            height: 520px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Partes dos anéis */
+        .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px solid transparent;
+        }
+
+        .ring-1 {
+            width: 480px; height: 480px;
+            border-color: rgba(0,150,255,0.08);
+            animation: spin 60s linear infinite;
+        }
+
+        .ring-2 {
+            width: 440px; height: 440px;
+            border-top-color: rgba(0,150,255,0.25);
+            border-right-color: rgba(0,150,255,0.1);
+            border-bottom-color: transparent;
+            border-left-color: transparent;
+            animation: spin 20s linear infinite;
+        }
+
+        .ring-3 {
+            width: 400px; height: 400px;
+            border-color: rgba(0,100,200,0.06);
+            border-top-color: rgba(0,150,255,0.2);
+            animation: spin-rev 30s linear infinite;
+        }
+
+        .ring-4 {
+            width: 360px; height: 360px;
+            border-color: rgba(0,80,180,0.1);
+            border-right-color: rgba(0,150,255,0.3);
+            animation: spin 15s linear infinite;
+        }
+
+        .ring-5 {
+            width: 320px; height: 320px;
+            border-top-color: rgba(0,150,255,0.15);
+            border-color: rgba(0,60,140,0.08);
+            animation: spin-rev 25s linear infinite;
+        }
+
+        /* Marcadores nos anéis */
+        .ring::before, .ring::after {
+            content: '';
+            position: absolute;
+            width: 4px; height: 4px;
+            background: var(--c1);
+            border-radius: 50%;
+            box-shadow: var(--glow);
+            top: 50%; left: -2px;
+            transform: translateY(-50%);
+        }
+
+        .ring::after { left: auto; right: -2px; }
+
+        @keyframes spin     { to { transform: rotate(360deg); } }
+        @keyframes spin-rev { to { transform: rotate(-360deg); } }
+
+        /* Centro */
+        .center {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        /* Círculo central */
+        .center::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2px solid rgba(0,150,255,0.4);
+            box-shadow: 0 0 30px rgba(0,100,200,0.3), inset 0 0 60px rgba(0,50,120,0.4);
+            background: radial-gradient(circle, rgba(0,30,80,0.9) 0%, rgba(0,5,15,0.95) 100%);
+        }
+
+        /* Scan line */
+        .center::after {
+            content: '';
+            position: absolute;
+            left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0,150,255,0.4), transparent);
+            animation: scan 4s linear infinite;
+            border-radius: 50%;
+        }
+
+        @keyframes scan {
+            0%   { top: 10%; opacity: 0; }
+            10%  { opacity: 1; }
+            90%  { opacity: 1; }
+            100% { top: 90%; opacity: 0; }
+        }
+
+        /* Botão do reator */
+        #botao-voz {
+            position: relative;
+            z-index: 2;
+            width: 130px; height: 130px;
+            border-radius: 50%;
+            border: none;
+            background: radial-gradient(circle, rgba(0,60,140,0.8) 0%, rgba(0,10,30,0.95) 100%);
+            border: 1.5px solid rgba(0,150,255,0.5);
+            box-shadow: 0 0 20px rgba(0,100,200,0.4), inset 0 0 30px rgba(0,50,120,0.3);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: all 0.3s;
+            overflow: hidden;
+        }
+
+        #botao-voz:hover {
+            box-shadow: 0 0 35px rgba(0,150,255,0.6), inset 0 0 40px rgba(0,80,160,0.4);
+            transform: scale(1.04);
+        }
+
+        /* Hexágono no botão */
+        .hex-icon {
+            font-size: 1.6rem;
+            color: var(--c1);
+            text-shadow: var(--glow);
+            line-height: 1;
+        }
+
+        .btn-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.5rem;
+            letter-spacing: 3px;
+            font-weight: 700;
+            color: rgba(0,180,255,0.9);
+        }
+
+        /* Estados */
+        #botao-voz.listening {
+            border-color: rgba(0,200,255,0.8);
+            box-shadow: 0 0 30px rgba(0,180,255,0.7), inset 0 0 40px rgba(0,100,200,0.4);
+            animation: pulse-blue 1.2s ease-in-out infinite;
+        }
+
+        #botao-voz.speaking {
+            border-color: rgba(0,255,180,0.7);
+            box-shadow: 0 0 30px rgba(0,255,150,0.5), inset 0 0 40px rgba(0,150,100,0.3);
+            animation: pulse-green 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-blue  { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+        @keyframes pulse-green { 0%,100%{transform:scale(1)} 50%{transform:scale(1.04)} }
+
+        /* Ondas na voz */
+        .wave-bar {
+            position: absolute;
+            bottom: -40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            height: 24px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .wave-bar.active { opacity: 1; }
+
+        .wave-bar span {
+            display: block;
+            width: 2px;
+            background: var(--c1);
+            box-shadow: 0 0 4px var(--c1);
+            border-radius: 2px;
+            animation: wave 0.8s ease-in-out infinite;
+        }
+
+        .wave-bar.listening span { background: #00ccff; box-shadow: 0 0 4px #00ccff; }
+        .wave-bar.speaking  span { background: #00ffaa; box-shadow: 0 0 4px #00ffaa; }
+
+        .wave-bar span:nth-child(1)  { animation-delay: 0.00s; }
+        .wave-bar span:nth-child(2)  { animation-delay: 0.10s; }
+        .wave-bar span:nth-child(3)  { animation-delay: 0.20s; }
+        .wave-bar span:nth-child(4)  { animation-delay: 0.30s; }
+        .wave-bar span:nth-child(5)  { animation-delay: 0.15s; }
+        .wave-bar span:nth-child(6)  { animation-delay: 0.25s; }
+        .wave-bar span:nth-child(7)  { animation-delay: 0.05s; }
+        .wave-bar span:nth-child(8)  { animation-delay: 0.35s; }
+        .wave-bar span:nth-child(9)  { animation-delay: 0.10s; }
+        .wave-bar span:nth-child(10) { animation-delay: 0.20s; }
+
+        @keyframes wave {
+            0%,100% { height: 3px; }
+            50%      { height: 18px; }
+        }
+
+        /* Status no canto inferior*/
+        #status-box {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            border: 1px solid rgba(0,100,200,0.25);
+            padding: 10px 18px;
+            background: rgba(0,10,30,0.7);
+            z-index: 2;
+            position: fixed;
+        }
+
+        #status-box::before {
+            content: '// STATUS';
+            position: absolute;
+            top: -8px; left: 14px;
+            background: var(--bg);
+            padding: 0 6px;
+            font-size: 0.55rem;
+            letter-spacing: 3px;
+            color: rgba(0,150,255,0.35);
+        }
+
+        /* Cantos */
+        #status-box::after {
+            content: '';
+            position: absolute;
+            bottom: -1px; right: -1px;
+            width: 10px; height: 10px;
+            border-bottom: 2px solid rgba(0,150,255,0.4);
+            border-right: 2px solid rgba(0,150,255,0.4);
+        }
+
+        #status {
+            font-size: 0.8rem;
+            color: rgba(0,180,255,0.75);
+            min-height: 32px;
+            display: flex;
+            align-items: center;
+        }
+
+        #status::after {
+            content: '█';
+            animation: blink 1s step-end infinite;
+            margin-left: 4px;
+            font-size: 0.6em;
+            opacity: 0.4;
+        }
+
+        @keyframes blink { 0%,100%{opacity:0.4} 50%{opacity:0} }
+
+        .error { color: #ff4466 !important; text-shadow: 0 0 8px #ff4466; }
+
+        /* Rodapé */
+        .footer {
+            position: fixed;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 40px;
+            font-size: 0.48rem;
+            letter-spacing: 3px;
+            color: rgba(0,100,180,0.3);
+            z-index: 2;
+        }
+
+        /* Arcos no fundo */
+        .arc-wrap {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .arc-wrap svg {
+            width: 900px;
+            height: 900px;
+            opacity: 0.35;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Arcos de fundo SVG estilo HUD -->
+<div class="arc-wrap">
+    <svg viewBox="0 0 900 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Arcos externos -->
+        <path d="M450,50 A400,400 0 0,1 850,450" stroke="#003388" stroke-width="1"/>
+        <path d="M450,50 A400,400 0 0,0 50,450"  stroke="#002266" stroke-width="0.5"/>
+        <path d="M50,450 A400,400 0 0,0 450,850"  stroke="#003388" stroke-width="1"/>
+        <path d="M450,850 A400,400 0 0,0 850,450"  stroke="#002266" stroke-width="0.5"/>
+
+        <!-- Arcos médios com traços -->
+        <path d="M450,100 A350,350 0 0,1 800,450" stroke="#004499" stroke-width="1.5" stroke-dasharray="8 6"/>
+        <path d="M450,100 A350,350 0 0,0 100,450" stroke="#003377" stroke-width="1" stroke-dasharray="4 10"/>
+        <path d="M100,450 A350,350 0 0,0 450,800" stroke="#004499" stroke-width="1.5" stroke-dasharray="8 6"/>
+        <path d="M450,800 A350,350 0 0,0 800,450" stroke="#003377" stroke-width="1" stroke-dasharray="4 10"/>
+
+        <!-- Linhas -->
+        <line x1="450" y1="100" x2="450" y2="50"   stroke="#003388" stroke-width="1"/>
+        <line x1="800" y1="450" x2="850" y2="450"  stroke="#003388" stroke-width="1"/>
+        <line x1="450" y1="800" x2="450" y2="850"  stroke="#003388" stroke-width="1"/>
+        <line x1="100" y1="450" x2="50"  y2="450"  stroke="#003388" stroke-width="1"/>
+
+        <!-- Marcadores angulares -->
+        <circle cx="450" cy="100" r="3" fill="#0044aa" opacity="0.6"/>
+        <circle cx="800" cy="450" r="3" fill="#0044aa" opacity="0.6"/>
+        <circle cx="450" cy="800" r="3" fill="#0044aa" opacity="0.6"/>
+        <circle cx="100" cy="450" r="3" fill="#0044aa" opacity="0.6"/>
+
+        <!-- Arco interno -->
+        <path d="M200,450 A250,250 0 0,1 450,200" stroke="#0055bb" stroke-width="2" stroke-dasharray="2 4"/>
+        <path d="M200,450 A250,250 0 0,0 450,700" stroke="#004499" stroke-width="1.5" stroke-dasharray="3 6"/>
+
+        <!-- Texto SVG -->
+        <text x="120" y="300" fill="#003377" font-size="7" font-family="monospace" opacity="0.8">STARK INDUSTRIES</text>
+        <text x="120" y="320" fill="#002255" font-size="6" font-family="monospace" opacity="0.6">SYS.CORE v4.1.2</text>
+        <text x="680" y="580" fill="#003377" font-size="6" font-family="monospace" opacity="0.6" text-anchor="end">ARC REACTOR MARK 85</text>
+        <text x="680" y="596" fill="#002255" font-size="5" font-family="monospace" opacity="0.5" text-anchor="end">OUTPUT: 3.0 GW</text>
+    </svg>
+</div>
+
+<!-- HUD central -->
+<div class="hud">
+    <div class="ring ring-1"></div>
+    <div class="ring ring-2"></div>
+    <div class="ring ring-3"></div>
+    <div class="ring ring-4"></div>
+    <div class="ring ring-5"></div>
+
+    <div class="center">
+        <button id="botao-voz">
+            <span class="hex-icon">⬡</span>
+            <span class="btn-label" id="btn-label">OUVINDO</span>
+        </button>
+
+        <div class="wave-bar" id="wave">
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+        </div>
+    </div>
+</div>
+
+<!-- Status -->
+<div id="status-box">
+    <div id="status">Sistemas Online. Ouvindo, Senhor...</div>
+</div>
+
+<!-- Rodapé -->
+<div class="footer">
+    <span>REATOR ARC — MARK 85</span>
+    <span>INDÚSTRIAS STARK</span>
+    <span>ASSISTENTE PESSOAL</span>
+</div>
+
+<script>
+    const botao    = document.getElementById('botao-voz');
+    const statusEl = document.getElementById('status');
+    const btnLabel = document.getElementById('btn-label');
+    const wave     = document.getElementById('wave');
+
+    let estaFalando    = false;
+    let comandoPendente = null;
+
+    function setStatus(msg, isError = false) {
+        statusEl.textContent = msg;
+        statusEl.className = isError ? 'error' : '';
+    }
+
+    function setWave(mode) {
+        wave.className = 'wave-bar';
+        if (mode) wave.classList.add('active', mode);
+    }
+
+    // Voz do navegador
+    let vozEscolhida = null;
+
+    function carregarVozes() {
+        const vozes = window.speechSynthesis.getVoices();
+        if (!vozes.length) return;
+        const prioridade = [
+            v => v.lang === 'en-GB' && v.name.toLowerCase().includes('male'),
+            v => v.lang === 'en-GB',
+            v => v.lang.startsWith('en') && v.name.toLowerCase().includes('male'),
+            v => v.lang.startsWith('en') && !v.name.toLowerCase().includes('female'),
+            v => v.lang.startsWith('en'),
+            v => !v.name.toLowerCase().includes('female'),
+            v => true
+        ];
+        for (const f of prioridade) {
+            const v = vozes.find(f);
+            if (v) { vozEscolhida = v; break; }
+        }
+    }
+
+    window.speechSynthesis.onvoiceschanged = carregarVozes;
+    carregarVozes();
+
+    function pararFala() {
+        window.speechSynthesis.cancel();
+        estaFalando = false;
+        botao.classList.remove('speaking');
+        setWave('');
+    }
+
+    function falarJarvis(texto) {
+        return new Promise((resolve) => {
+            pararFala();
+            setStatus(texto);
+            estaFalando = true;
+            botao.classList.remove('listening');
+            botao.classList.add('speaking');
+            btnLabel.textContent = 'FALANDO';
+            setWave('speaking');
+
+            const u = new SpeechSynthesisUtterance(texto);
+            if (vozEscolhida) { u.voice = vozEscolhida; u.lang = vozEscolhida.lang; }
+            else { u.lang = 'pt-BR'; }
+            u.pitch  = 0.4;
+            u.rate   = 0.88;
+            u.volume = 1.0;
+
+            u.onend = () => {
+                estaFalando = false;
+                botao.classList.remove('speaking');
+                btnLabel.textContent = 'OUVINDO';
+                setWave('');
+                if (comandoPendente) {
+                    const cmd = comandoPendente;
+                    comandoPendente = null;
+                    processarComando(cmd);
+                }
+                resolve();
+            };
+
+            u.onerror = () => {
+                estaFalando = false;
+                botao.classList.remove('speaking');
+                btnLabel.textContent = 'OUVINDO';
+                setWave('');
+                resolve();
+            };
+
+            window.speechSynthesis.speak(u);
+        });
+    }
+
+    async function processarComando(comandoVoz) {
+        setStatus(`Processando: "${comandoVoz}"`);
+        setWave('');
+        try {
+            const response = await fetch('http://localhost:5000/comando', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ comando: comandoVoz }),
+                signal: AbortSignal.timeout(8000)
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const dados = await response.json();
+            await falarJarvis(dados.resposta);
+        } catch (error) {
+            estaFalando = false;
+            botao.classList.remove('speaking');
+            if (error.name === 'TimeoutError') {
+                setStatus('Tempo esgotado. Verifique se o jarvis_server.py está rodando.', true);
+            } else {
+                setStatus('Erro: jarvis_server.py não encontrado.', true);
+            }
+        }
+    }
+
+    // Reconhecimento de voz contínuo
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        setStatus('Reconhecimento de voz não suportado. Use Chrome ou Edge.', true);
+        botao.style.opacity = '0.4';
+    } else {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'pt-BR';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        recognition.continuous = true;
+
+        recognition.onstart = () => {
+            if (!estaFalando) {
+                botao.classList.add('listening');
+                btnLabel.textContent = 'OUVINDO';
+                setWave('listening');
+            }
+        };
+
+        recognition.onend = () => {
+            setTimeout(() => { try { recognition.start(); } catch(e) {} }, 300);
+        };
+
+        recognition.onerror = (e) => {
+            if (e.error === 'no-speech' || e.error === 'aborted') return;
+            const msgs = {
+                'not-allowed': 'Permissão de microfone negada.',
+                'network':     'Erro de rede.',
+            };
+            setStatus(msgs[e.error] || `Erro: ${e.error}`, true);
+        };
+
+        recognition.onresult = (event) => {
+            const comandoVoz = event.results[event.results.length - 1][0].transcript.trim();
+            if (!comandoVoz) return;
+            if (estaFalando) {
+                pararFala();
+                comandoPendente = comandoVoz;
+                setStatus(`Interrompido. Processando: "${comandoVoz}"`);
+            } else {
+                processarComando(comandoVoz);
+            }
+        };
+
+        botao.addEventListener('click', () => {
+            try { recognition.start(); } catch(e) {}
+        });
+
+        try { recognition.start(); } catch(e) {}
+    }
+</script>
+</body>
+</html>
